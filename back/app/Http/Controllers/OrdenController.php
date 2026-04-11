@@ -66,6 +66,7 @@ class OrdenController extends Controller
         $page = max(1, $request->integer('page', 1));
 
         $query = Joya::with(['estucheItem.columna.vitrina'])
+            ->where('vendido', false)
             ->whereDoesntHave('ventas', function ($q) {
                 $q->where('tipo', 'Venta directa')
                     ->where('estado', '!=', 'Cancelada');
@@ -106,7 +107,7 @@ class OrdenController extends Controller
         }
 
         $joyas = $query->get()->map(function (Joya $joya) {
-            $cogName = $joya->tipo === 'Importada' ? 'Joya importada' : 'Precio Venta';
+            $cogName = $this->joyaCogName($joya);
             $valorCog = (float) optional(Cog::where('name', $cogName)->first())->value;
 
             return [
@@ -184,7 +185,8 @@ class OrdenController extends Controller
                         ->orWhereHas('ventas', function ($ventaQuery) use ($search) {
                             $ventaQuery->where('tipo', 'Venta directa')
                                 ->where(function ($nested) use ($search) {
-                                    $nested->whereHas('cliente', function ($clienteQuery) use ($search) {
+                                    $nested->where('numero', 'like', "%{$search}%")
+                                        ->orWhereHas('cliente', function ($clienteQuery) use ($search) {
                                         $clienteQuery->where('name', 'like', "%{$search}%")
                                             ->orWhere('ci', 'like', "%{$search}%");
                                     })->orWhereHas('user', function ($userQuery) use ($search) {
@@ -196,7 +198,8 @@ class OrdenController extends Controller
                         ->orWhereHas('ventasItems', function ($ventaQuery) use ($search) {
                             $ventaQuery->where('tipo', 'Venta directa')
                                 ->where(function ($nested) use ($search) {
-                                    $nested->whereHas('cliente', function ($clienteQuery) use ($search) {
+                                    $nested->where('numero', 'like', "%{$search}%")
+                                        ->orWhereHas('cliente', function ($clienteQuery) use ($search) {
                                         $clienteQuery->where('name', 'like', "%{$search}%")
                                             ->orWhere('ci', 'like', "%{$search}%");
                                     })->orWhereHas('user', function ($userQuery) use ($search) {
@@ -323,6 +326,8 @@ class OrdenController extends Controller
             }
 
             $orden->save();
+
+            $this->syncVentaDirectaJoyaVendida($orden->fresh());
 
             $this->syncVentaDirectaAlmacen(
                 $orden->fresh(),
@@ -501,6 +506,7 @@ class OrdenController extends Controller
                     'detalle' => $joya->nombre,
                     'peso' => (float) ($joya->peso ?? 0),
                     'linea' => $this->lineaLabel($joya->linea),
+                    'estado' => $joya->estuche_id ? 'EN VITRINA' : 'SIN ESTUCHE',
                     'usuario' => $joya->user?->name ?: 'SIN USUARIO',
                 ];
             })
@@ -538,7 +544,7 @@ class OrdenController extends Controller
 
         $request->validate([
             'cliente_id' => 'required|exists:clientes,id',
-            'peso' => $isVentaDirecta ? 'nullable|numeric|min:0' : 'required|numeric|gt:0',
+            'peso' => $isVentaDirecta ? 'nullable|numeric' : 'required|numeric',
             'costo_total' => 'nullable|numeric|min:0',
             'adelanto' => 'nullable|numeric|min:0',
             'saldo' => 'nullable|numeric|min:0',
@@ -696,6 +702,7 @@ class OrdenController extends Controller
 
                 $orden = Orden::create($payload);
                 $orden->joyas()->sync([$joya->id]);
+                $this->syncVentaDirectaJoyaVendida($orden->fresh());
                 $this->syncVentaDirectaAlmacen(
                     $orden,
                     $basePayload['user_id'] ?? null,
@@ -741,6 +748,8 @@ class OrdenController extends Controller
             $orden->estado = 'Entregado';
             $orden->save();
         }
+
+        $this->syncVentaDirectaJoyaVendida($orden->fresh());
 
         $this->syncVentaDirectaAlmacen(
             $orden->fresh(),
@@ -820,6 +829,7 @@ class OrdenController extends Controller
         }
 
         $orden->save();
+        $this->syncVentaDirectaJoyaVendida($orden->fresh());
         $this->syncVentaDirectaAlmacen(
             $orden->fresh(),
             $request->user()?->id,
@@ -914,7 +924,11 @@ class OrdenController extends Controller
 
     private function precioVentaJoya(Joya $joya): float
     {
-        $cogName = $joya->tipo === 'Importada' ? 'Joya importada' : 'Precio Venta';
+        if ((float) ($joya->monto_bs ?? 0) > 0) {
+            return round((float) $joya->monto_bs, 2);
+        }
+
+        $cogName = $this->joyaCogName($joya);
         $valorCog = (float) optional(Cog::where('name', $cogName)->first())->value;
 
         if ($valorCog > 0 && (float) $joya->peso > 0) {
@@ -922,6 +936,15 @@ class OrdenController extends Controller
         }
 
         return round((float) ($joya->monto_bs ?? 0), 2);
+    }
+
+    private function joyaCogName(Joya $joya): string
+    {
+        return match ($joya->tipo) {
+            'Importada' => 'Joya importada',
+            'Plata' => 'Venta plata',
+            default => 'Precio Venta',
+        };
     }
 
     private function storeOrdenImage($file): string
@@ -1050,6 +1073,7 @@ class OrdenController extends Controller
             return [
                 'fecha' => $fecha->format('d/m/Y'),
                 'codigo' => $this->joyaCodigo((int) $audit->auditable_id),
+                'imagen' => $newValues['imagen'] ?? $oldValues['imagen'] ?? $joya?->imagen,
                 'detalle' => $newValues['nombre'] ?? $oldValues['nombre'] ?? $joya?->nombre ?? 'SIN DETALLE',
                 'peso' => (float) ($newValues['peso'] ?? $oldValues['peso'] ?? $joya?->peso ?? 0),
                 'linea' => $this->lineaLabel($linea),
@@ -1088,6 +1112,7 @@ class OrdenController extends Controller
                     return [
                         'fecha' => $fecha->format('d/m/Y'),
                         'codigo' => $this->joyaCodigo((int) $joya->id),
+                        'imagen' => $joya->imagen,
                         'detalle' => $joya->nombre ?: $venta->detalle,
                         'peso' => (float) ($joya->peso ?? 0),
                         'linea' => $this->lineaLabel($joya->linea),
@@ -1202,6 +1227,7 @@ class OrdenController extends Controller
 
         $needle = mb_strtoupper($search);
         $haystacks = [
+            $joya['numero'] ?? null,
             $joya['codigo'] ?? null,
             $joya['nombre'] ?? null,
             $joya['tipo'] ?? null,
@@ -1210,6 +1236,12 @@ class OrdenController extends Controller
             data_get($joya, 'estuche_nombre'),
             data_get($joya, 'columna_codigo'),
             data_get($joya, 'vitrina_nombre'),
+            data_get($joya, 'joya.nombre'),
+            data_get($joya, 'joya.tipo'),
+            data_get($joya, 'joya.linea'),
+            data_get($joya, 'joya.estuche_item.nombre'),
+            data_get($joya, 'joya.estuche_item.columna.codigo'),
+            data_get($joya, 'joya.estuche_item.columna.vitrina.nombre'),
             data_get($joya, 'cliente.name'),
             data_get($joya, 'user.name'),
             data_get($joya, 'user.username'),
@@ -1364,6 +1396,21 @@ class OrdenController extends Controller
                 'fecha_movimiento' => now(),
                 'observacion' => $observacion ?: 'SALIDA AUTOMATICA POR ENTREGA DE VENTA',
             ]);
+        }
+    }
+
+    private function syncVentaDirectaJoyaVendida(Orden $orden): void
+    {
+        if ($orden->tipo !== 'Venta directa') {
+            return;
+        }
+
+        $vendida = $orden->estado === 'Entregado' && (float) ($orden->saldo ?? 0) <= 0;
+
+        $orden->joyas()->update(['vendido' => $vendida]);
+
+        if ($orden->joya_id) {
+            Joya::where('id', $orden->joya_id)->update(['vendido' => $vendida]);
         }
     }
 

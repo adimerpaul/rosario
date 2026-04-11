@@ -40,24 +40,17 @@ const DIRECT_PRINT_STYLES = `
   .head td { vertical-align: top; }
   .center { text-align: center; }
   .right { text-align: right; }
+  .middle { vertical-align: middle; }
   .brand { color: #d50000; }
-  .title { font-size: 19.6px; font-weight: 800; letter-spacing: .15px; }
-  .sub { font-size: 9.8px; line-height: 1.15; }
-  .small { font-size: 9.7px; line-height: 1.15; }
-  .medium { font-size: 11.2px; line-height: 1.2; }
-  .large { font-size: 12.1px; line-height: 1.24; }
-  .large-name { font-size: 14.1px; line-height: 1.15; }
+  .title { font-size: 24.5px; font-weight: 800; letter-spacing: .15px; }
+  .sub { font-size: 12.2px; line-height: 1.18; }
+  .small { font-size: 12.1px; line-height: 1.18; }
+  .medium { font-size: 14.2px; line-height: 1.24; }
+  .large { font-size: 15.4px; line-height: 1.28; }
+  .large-name { font-size: 18.2px; line-height: 1.18; }
   .bold { font-weight: 700; }
   .logo-box { width: 112px; text-align: center; }
   .logo-box img { max-width: 46px; max-height: 46px; display: block; margin: 0 auto 2px; object-fit: contain; }
-  .side-image {
-    width: 64px;
-    height: 64px;
-    border: 1.2px solid #d50000;
-    border-radius: 6px;
-    object-fit: cover;
-    display: inline-block;
-  }
   .fallback-image {
     width: 42px;
     height: 42px;
@@ -72,7 +65,7 @@ const DIRECT_PRINT_STYLES = `
     border: 1.3px solid #d50000;
     border-radius: 8px;
     padding: 3px 5px;
-    font-size: 9.8px;
+    font-size: 11.8px;
     line-height: 1.12;
     margin-bottom: 3px;
     word-break: break-word;
@@ -86,7 +79,7 @@ const DIRECT_PRINT_STYLES = `
   .cell {
     border: 1.7px solid #d50000;
     border-radius: 12px;
-    padding: 6px 6px 5px;
+    padding: 8px 8px 7px;
     position: relative;
     vertical-align: top;
   }
@@ -97,7 +90,7 @@ const DIRECT_PRINT_STYLES = `
     background: #fff;
     padding: 0 4px;
     color: #d50000;
-    font-size: 9.5px;
+    font-size: 11.9px;
     font-weight: 700;
   }
   .note-text, .justify { text-align: justify; line-height: 1.15; }
@@ -114,7 +107,7 @@ const DIRECT_PRINT_STYLES = `
     border-radius: 12px;
     padding: 7px 6px;
     text-align: center;
-    font-size: 9.6px;
+    font-size: 11.5px;
     font-weight: 700;
   }
   .date-box {
@@ -128,19 +121,50 @@ const DIRECT_PRINT_STYLES = `
     margin: 0 2px;
   }
   .dot { border-top: 1px dashed #bbb; margin: 3px 0 1px; }
-  .sketch-box { min-height: 70px; }
+  .customer-box {
+    min-height: 44px;
+    padding-top: 12px;
+    padding-bottom: 10px;
+  }
+  .job-box {
+    min-height: 86px;
+    padding-top: 12px;
+  }
+  .sketch-box {
+    min-height: 136px;
+    padding-top: 12px;
+  }
   .sketch-guide {
-    margin-top: 4px;
-    min-height: 40px;
+    margin-top: 8px;
+    min-height: 96px;
     border: 1px dashed #e7c0c0;
     border-radius: 8px;
   }
+  .reference-box {
+    min-height: 110px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 8px;
+    border: 1px dashed #e7c0c0;
+    border-radius: 8px;
+    padding: 6px;
+    overflow: hidden;
+    background: #fffdfd;
+  }
+  .reference-image {
+    width: 100%;
+    max-width: 100%;
+    max-height: 98px;
+    object-fit: contain;
+    display: block;
+  }
   .observaciones-box { min-height: 26px; }
   .signature-table { width: 100%; border-collapse: collapse; margin-top: 3px; }
-  .signature-table td { width: 50%; text-align: center; font-size: 9.8px; }
+  .signature-table td { width: 50%; text-align: center; font-size: 11.8px; }
   .signature-line { border-top: 1px solid #333; width: 75%; margin: 12px auto 3px; }
   .muted { color: #666; }
-  .mt-6 { margin-top: 3px; }
+  .mt-6 { margin-top: 5px; }
   .order-copy-top .head { margin-bottom: 0; }
   .order-copy-top .cell { padding-top: 7px; padding-bottom: 6px; }
   .order-copy-top .grid { margin-top: 3px; }
@@ -230,9 +254,12 @@ function buildOrderPrintModel (order, precioOro, axiosInstance) {
 }
 
 function renderOrderWorkSheet (model, variant = 'top') {
-  const photoHtml = model.photo
-    ? `<img class="side-image" src="${escapeHtml(model.photo)}" alt="Foto de modelo">`
-    : `<img class="fallback-image" src="${escapeHtml(model.fallbackRings)}" alt="Rings">`
+  const referenceHtml = model.photo
+    ? `<div class="reference-box"><img class="reference-image" src="${escapeHtml(model.photo)}" alt="Foto de referencia"></div>`
+    : `
+      <div class="small muted">Espacio para dibujo o detalle del cliente</div>
+      <div class="sketch-guide"></div>
+    `
 
   return `
     <div class="sheet order-copy-${escapeHtml(variant)}">
@@ -259,10 +286,12 @@ function renderOrderWorkSheet (model, variant = 'top') {
           <td class="right" style="width:174px">
             <table style="width:100%">
               <tr>
-                <td class="right" style="padding-right:6px">${photoHtml}</td>
-                <td class="right" style="width:110px">
+                <td class="right middle" style="width:110px">
                   <div class="badge"><b>Nro: ${escapeHtml(model.numero)}</b></div>
                   <div class="badge"><b>Bs.</b> ${escapeHtml(model.costoTotal)}</div>
+                </td>
+                <td class="right" style="padding-left:4px">
+                  <img class="fallback-image" src="${escapeHtml(model.fallbackRings)}" alt="Rings">
                 </td>
               </tr>
             </table>
@@ -272,23 +301,19 @@ function renderOrderWorkSheet (model, variant = 'top') {
 
       <table class="grid">
         <tr>
-          <td class="cell" style="width:100%">
+          <td class="cell customer-box" style="width:54%">
             <span class="label">El Senor:</span>
             <div class="large-name center">${escapeHtml(String(model.cliente).toUpperCase())}</div>
           </td>
+          <td class="cell sketch-box" rowspan="2" style="width:46%">
+            <span class="label">Grafico / Referencia:</span>
+            ${referenceHtml}
+          </td>
         </tr>
-      </table>
-
-      <table class="grid">
         <tr>
-          <td class="cell" style="width:64%">
+          <td class="cell job-box" style="width:54%">
             <span class="label">Trabajo de Joya:</span>
             <div class="large">${escapeHtml(model.detalle)}</div>
-          </td>
-          <td class="cell sketch-box" style="width:36%">
-            <span class="label">Grafico / Referencia:</span>
-            <div class="small muted">Espacio para dibujo o detalle del cliente</div>
-            <div class="sketch-guide"></div>
           </td>
         </tr>
       </table>

@@ -16,10 +16,10 @@
                     <q-item-section avatar><q-icon name="receipt_long" /></q-item-section>
                     <q-item-section>Detalle de ventas</q-item-section>
                   </q-item>
-                  <q-item clickable v-close-popup @click="openReportDialog('ventas_todas')">
-                    <q-item-section avatar><q-icon name="list_alt" /></q-item-section>
-                    <q-item-section>Todas las ventas</q-item-section>
-                  </q-item>
+<!--                  <q-item clickable v-close-popup @click="openReportDialog('ventas_todas')">-->
+<!--                    <q-item-section avatar><q-icon name="list_alt" /></q-item-section>-->
+<!--                    <q-item-section>Todas las ventas</q-item-section>-->
+<!--                  </q-item>-->
                   <q-item clickable v-close-popup @click="openReportDialog('inventario_movimientos')">
                     <q-item-section avatar><q-icon name="swap_horiz" /></q-item-section>
                     <q-item-section>Movimientos al inventario</q-item-section>
@@ -50,6 +50,20 @@
                 outlined
                 dense
                 label="Usuario"
+              />
+            </div>
+            <div class="col-12 col-md-3">
+              <q-select
+                v-model="filters.vitrina_id"
+                :options="vitrinaOptions"
+                option-label="label"
+                option-value="value"
+                emit-value
+                map-options
+                outlined
+                dense
+                clearable
+                label="Vitrina"
               />
             </div>
             <div class="col-12 col-md-3">
@@ -207,12 +221,12 @@
       </q-card>
     </div>
 
-    <q-dialog v-model="reportDialog">
+    <q-dialog v-model="reportDialog" persistent>
       <q-card style="width: 560px; max-width: 96vw;">
         <q-card-section class="row items-center q-pb-sm">
           <div class="text-h6">Impresiones</div>
           <q-space />
-          <q-btn flat round dense icon="close" @click="reportDialog = false" />
+          <q-btn flat round dense icon="close" :disable="reportLoading" @click="reportDialog = false" />
         </q-card-section>
         <q-card-section class="q-pt-none">
           <div class="row q-col-gutter-sm">
@@ -259,8 +273,8 @@
           </div>
         </q-card-section>
         <q-card-actions align="right" class="q-pa-md">
-          <q-btn flat color="negative" no-caps label="Cancelar" @click="reportDialog = false" />
-          <q-btn color="primary" no-caps icon="print" label="Imprimir" @click="imprimirReporte" />
+          <q-btn flat color="negative" no-caps label="Cancelar" :disable="reportLoading" @click="reportDialog = false" />
+          <q-btn color="primary" no-caps icon="print" label="Imprimir" :loading="reportLoading" :disable="reportLoading" @click="imprimirReporte" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -278,9 +292,11 @@ export default {
       ventas: [],
       usuarios: [],
       vitrinas: [],
+      reportLoading: false,
       reportDialog: false,
       filters: {
         user_id: null,
+        vitrina_id: null,
         estado_joya: 'Todos',
         linea: null,
         fecha: '',
@@ -314,6 +330,9 @@ export default {
     },
     estadoOptions () {
       return ['Todos', 'EN VITRINA', 'RESERVADO', 'VENDIDO', 'ANULADO']
+    },
+    vitrinaOptions () {
+      return this.vitrinas.map(vitrina => ({ label: vitrina.nombre, value: vitrina.id }))
     },
     estucheOptions () {
       return this.vitrinas.flatMap(vitrina => (vitrina.columnas || []).flatMap(columna => (columna.estuches || []).map(estuche => ({
@@ -422,6 +441,7 @@ export default {
       window.URL.revokeObjectURL(href)
     },
     async imprimirReporte () {
+      this.reportLoading = true
       try {
         const routeMap = {
           ventas_detalle: 'reportes/ventas/pdf',
@@ -440,6 +460,8 @@ export default {
         this.reportDialog = false
       } catch (err) {
         this.$alert.error(err.response?.data?.message || 'Error al imprimir el reporte')
+      } finally {
+        this.reportLoading = false
       }
     },
     async imprimirVenta (id) {
@@ -490,6 +512,10 @@ export default {
       this.getVentas()
     },
     'filters.estado_joya' () {
+      this.pagination.page = 1
+      this.getVentas()
+    },
+    'filters.vitrina_id' () {
       this.pagination.page = 1
       this.getVentas()
     },

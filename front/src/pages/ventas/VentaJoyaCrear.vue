@@ -187,7 +187,19 @@
                     </div>
                     <div class="text-right">
                       <div class="text-caption text-grey-7">{{ item.joya.peso }} gr</div>
-                      <div class="text-subtitle2 text-primary text-weight-bold">{{ money(item.joya.precio_referencial) }} Bs</div>
+                      <div class="row items-center justify-end no-wrap q-gutter-xs q-mt-xs">
+                        <div class="text-subtitle2 text-primary text-weight-bold">{{ money(joyaMontoVenta(item.joya)) }} Bs</div>
+                        <q-btn
+                          flat
+                          round
+                          dense
+                          color="negative"
+                          icon="delete"
+                          @click="removeSelectedJoya(item.joya.id)"
+                        >
+                          <q-tooltip>Quitar de la seleccion</q-tooltip>
+                        </q-btn>
+                      </div>
                     </div>
                   </div>
                   <div class="row q-col-gutter-sm q-mt-sm">
@@ -195,8 +207,11 @@
                       <q-input :model-value="item.venta.costo_total" label="Monto" type="number" outlined dense bg-color="white" @update:model-value="updateVentaItem(item.joya.id, 'costo_total', $event)">
                         <template #append>
                           <q-btn flat round dense icon="restart_alt" @click="restoreVentaItemReferential(item.joya.id)">
-                            <q-tooltip>Usar precio referencial</q-tooltip>
+                            <q-tooltip>Usar monto de joya</q-tooltip>
                           </q-btn>
+                        </template>
+                        <template #hint>
+                          Monto venta sugerido: {{ money(joyaMontoVenta(item.joya)) }} Bs
                         </template>
                       </q-input>
                     </div>
@@ -334,12 +349,12 @@
       </q-card>
     </q-dialog>
 
-    <q-dialog v-model="reportDialog">
+    <q-dialog v-model="reportDialog" persistent>
       <q-card style="width: 560px; max-width: 96vw;">
         <q-card-section class="row items-center q-pb-sm">
           <div class="text-h6">Impresiones</div>
           <q-space />
-          <q-btn flat round dense icon="close" @click="reportDialog = false" />
+          <q-btn flat round dense icon="close" :disable="reportLoading" @click="reportDialog = false" />
         </q-card-section>
         <q-card-section class="q-pt-none">
           <div class="row q-col-gutter-sm">
@@ -386,8 +401,8 @@
           </div>
         </q-card-section>
         <q-card-actions align="right" class="q-pa-md">
-          <q-btn flat color="negative" no-caps label="Cancelar" @click="reportDialog = false" />
-          <q-btn color="primary" no-caps icon="print" label="Imprimir" @click="imprimirReporte" />
+          <q-btn flat color="negative" no-caps label="Cancelar" :disable="reportLoading" @click="reportDialog = false" />
+          <q-btn color="primary" no-caps icon="print" label="Imprimir" :loading="reportLoading" :disable="reportLoading" @click="imprimirReporte" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -403,6 +418,7 @@ export default {
     return {
       loadingJoyas: false,
       saving: false,
+      reportLoading: false,
       clientLoading: false,
       joyas: [],
       joyasIndex: {},
@@ -546,8 +562,12 @@ export default {
     itemEstado (venta) {
       return this.itemSaldo(venta) <= 0 ? 'Entregado' : 'Pendiente'
     },
+    joyaMontoVenta (joya) {
+      const monto = this.toNumber(joya?.monto_bs)
+      return monto > 0 ? monto : this.toNumber(joya?.precio_referencial)
+    },
     buildVentaItem (joya, previous = null) {
-      const referencia = this.toNumber(joya?.precio_referencial)
+      const referencia = this.joyaMontoVenta(joya)
       return {
         joya_id: joya.id,
         costo_total: previous ? this.toNumber(previous.costo_total) : referencia,
@@ -611,6 +631,11 @@ export default {
       this.form.joya_id = this.form.joya_ids[0] || null
       this.syncSelectedJoyas()
     },
+    removeSelectedJoya (joyaId) {
+      this.form.joya_ids = this.form.joya_ids.filter(id => id !== joyaId)
+      this.form.joya_id = this.form.joya_ids[0] || null
+      this.syncSelectedJoyas()
+    },
     syncSelectedJoyas () {
       if (!this.selectedJoyas.length) {
         this.form.peso = 0
@@ -646,7 +671,7 @@ export default {
     restoreVentaItemReferential (joyaId) {
       const joya = this.selectedJoyas.find(item => item.id === joyaId)
       if (!joya) return
-      const referencia = this.toNumber(joya.precio_referencial)
+      const referencia = this.joyaMontoVenta(joya)
       this.ventaItems = this.ventaItems.map(item => item.joya_id === joyaId
         ? { ...item, costo_total: referencia, adelanto: referencia }
         : item)
@@ -714,6 +739,7 @@ export default {
       window.URL.revokeObjectURL(href)
     },
     async imprimirReporte () {
+      this.reportLoading = true
       try {
         const routeMap = {
           ventas_detalle: 'reportes/ventas/pdf',
@@ -732,6 +758,8 @@ export default {
         this.reportDialog = false
       } catch (err) {
         this.$alert.error(err.response?.data?.message || 'Error al imprimir el reporte')
+      } finally {
+        this.reportLoading = false
       }
     },
     guardarVenta () {
@@ -925,7 +953,6 @@ export default {
   }
 }
 </style>
-
 
 
 
