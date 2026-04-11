@@ -212,7 +212,7 @@ function buildOrderPrintModel (order, precioOro, axiosInstance) {
   const baseUrl = normalizeBaseUrl(axiosInstance)
   const creationDate = moment(order?.fecha_creacion || new Date())
   const today = moment()
-
+  // console.log(order.cliente)
   return {
     company: COMPANY,
     logo: imageUrl(baseUrl, 'logo.png'),
@@ -220,6 +220,7 @@ function buildOrderPrintModel (order, precioOro, axiosInstance) {
     photo: imageUrl(baseUrl, order?.foto_modelo),
     numero: order?.numero || '',
     cliente: order?.cliente?.name || 'N/A',
+    celular: order?.cliente?.cellphone || 'N/A',
     detalle: [
       order?.detalle || '-',
       `Peso: ${order?.peso || 0} gr.`,
@@ -254,6 +255,7 @@ function buildOrderPrintModel (order, precioOro, axiosInstance) {
 }
 
 function renderOrderWorkSheet (model, variant = 'top') {
+  console.log(model)
   const referenceHtml = model.photo
     ? `<div class="reference-box"><img class="reference-image" src="${escapeHtml(model.photo)}" alt="Foto de referencia"></div>`
     : `
@@ -299,7 +301,7 @@ function renderOrderWorkSheet (model, variant = 'top') {
         </tr>
       </table>
 
-      <table class="grid">
+      <table class="grid" style="padding-top: 20px">
         <tr>
           <td class="cell customer-box" style="width:54%">
             <span class="label">El Senor:</span>
@@ -342,8 +344,8 @@ function renderOrderWorkSheet (model, variant = 'top') {
             <div class="center large bold">${escapeHtml(model.entrega)}</div>
           </td>
           <td class="cell observaciones-box" style="width:60%">
-            <span class="label">Observaciones:</span>
-            <div class="small">${escapeHtml(model.observaciones)}</div>
+            <span class="label">Telefono:</span>
+            <div class="center large bold">${escapeHtml(model.celular)}</div>
           </td>
         </tr>
       </table>
