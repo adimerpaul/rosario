@@ -17,7 +17,9 @@
             <div class="row items-center full-width q-col-gutter-sm">
               <div class="col-12 col-lg">
                 <div class="text-h6 text-weight-bold">Inventario de joyas</div>
-                <div class="text-caption text-grey-7">Administrador: alta, edicion, imagen y control de catalogo.</div>
+                <div class="text-caption text-grey-7">
+                  {{ isAdmin ? 'Administrador: alta, edicion, imagen y control de catalogo.' : 'Vendedor: alta y consulta de catalogo.' }}
+                </div>
               </div>
               <div class="col-12 col-md-auto">
                 <div class="row q-gutter-sm">
@@ -70,7 +72,7 @@
             </div>
           </template>
 
-          <template v-slot:body-cell-actions="props">
+          <template v-if="isAdmin" v-slot:body-cell-actions="props">
             <q-td :props="props">
               <q-btn-dropdown label="Opciones" no-caps size="10px" dense color="primary">
                 <q-list>
@@ -135,8 +137,8 @@
 
           <template v-slot:body-cell-vendido="props">
             <q-td :props="props">
-              <q-chip dense :color="props.row.vendido ? 'negative' : 'positive'" text-color="white">
-                {{ props.row.vendido ? 'Vendido' : 'Disponible' }}
+              <q-chip dense :color="estadoColor(props.row.estado_joya)" text-color="white">
+                {{ props.row.estado_joya || (props.row.vendido ? 'VENDIDO' : 'DISPONIBLE') }}
               </q-chip>
             </q-td>
           </template>
@@ -319,7 +321,6 @@ export default {
         imagen: 'joya.png'
       },
       columns: [
-        { name: 'actions', label: 'Acciones', align: 'center' },
         { name: 'imagen', label: 'Imagen', align: 'left', field: 'imagen' },
         { name: 'nombre', label: 'Nombre', align: 'left', field: 'nombre' },
         { name: 'tipo', label: 'Tipo', align: 'left', field: 'tipo' },
@@ -334,6 +335,9 @@ export default {
     }
   },
   computed: {
+    isAdmin() {
+      return this.$store.user?.role === 'Administrador'
+    },
     imagenPreviewUrl() {
       return this.imagePreviewUrl || this.imagenUrl(this.joya.imagen)
     },
@@ -344,6 +348,11 @@ export default {
   mounted() {
     this.getEstuches()
     this.joyasGet()
+  },
+  created() {
+    if (this.isAdmin) {
+      this.columns.unshift({ name: 'actions', label: 'Acciones', align: 'center' })
+    }
   },
   methods: {
     imagenUrl(imagen) {
@@ -363,6 +372,12 @@ export default {
       if (tipo === 'Importada') return 'deep-orange'
       if (tipo === 'Joya nacional') return 'brown'
       return 'blue-grey'
+    },
+    estadoColor(estado) {
+      if (estado === 'VENDIDO') return 'negative'
+      if (estado === 'RESERVADO') return 'warning'
+      if (estado === 'ANULADO') return 'grey'
+      return 'positive'
     },
     resetImageState() {
       this.selectedImageFile = null
