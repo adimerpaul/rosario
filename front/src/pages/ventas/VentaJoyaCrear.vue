@@ -204,7 +204,17 @@
                   </div>
                   <div class="row q-col-gutter-sm q-mt-sm">
                     <div class="col-12 col-md-4">
-                      <q-input :model-value="item.venta.costo_total" label="Monto" type="number" outlined dense bg-color="white" @update:model-value="updateVentaItem(item.joya.id, 'costo_total', $event)">
+                      <q-input
+                        :model-value="item.venta.costo_total"
+                        label="Monto"
+                        type="number"
+                        outlined
+                        dense
+                        bg-color="white"
+                        :error="ventaMontoMenorReferencia(item)"
+                        :error-message="ventaMontoMenorReferencia(item) ? mensajeMontoMinimo(item.joya) : ''"
+                        @update:model-value="updateVentaItem(item.joya.id, 'costo_total', $event)"
+                      >
                         <template #append>
                           <q-btn flat round dense icon="restart_alt" @click="restoreVentaItemReferential(item.joya.id)">
                             <q-tooltip>Usar monto de joya</q-tooltip>
@@ -389,9 +399,13 @@
             <div v-if="reportUsesEstuche" class="col-12 col-sm-6">
               <q-select
                 v-model="reportForm.estuche_id"
-                :options="estucheOptionsFull"
+                :options="reportEstucheOptions"
                 emit-value
                 map-options
+                use-input
+                fill-input
+                input-debounce="0"
+                @filter="filterReportEstuches"
                 clearable
                 outlined
                 dense
@@ -420,6 +434,7 @@ export default {
       saving: false,
       reportLoading: false,
       clientLoading: false,
+      reportEstucheOptions: [],
       joyas: [],
       joyasIndex: {},
       vitrinas: [],
@@ -566,6 +581,12 @@ export default {
       const monto = this.toNumber(joya?.monto_bs)
       return monto > 0 ? monto : this.toNumber(joya?.precio_referencial)
     },
+    ventaMontoMenorReferencia (item) {
+      return this.toNumber(item?.venta?.costo_total) < this.joyaMontoVenta(item?.joya)
+    },
+    mensajeMontoMinimo (joya) {
+      return `El monto no puede ser menor a ${this.money(this.joyaMontoVenta(joya))} Bs.`
+    },
     buildVentaItem (joya, previous = null) {
       const referencia = this.joyaMontoVenta(joya)
       return {
@@ -580,11 +601,21 @@ export default {
     },
     openReportDialog (type) {
       this.reportForm.type = type
+      this.reportEstucheOptions = this.estucheOptionsFull
       this.reportDialog = true
+    },
+    filterReportEstuches (value, update) {
+      const needle = (value || '').toLowerCase().trim()
+      update(() => {
+        this.reportEstucheOptions = !needle
+          ? this.estucheOptionsFull
+          : this.estucheOptionsFull.filter(option => option.label.toLowerCase().includes(needle))
+      })
     },
     getVitrinas () {
       this.$axios.get('vitrinas').then(({ data }) => {
         this.vitrinas = data
+        this.reportEstucheOptions = this.estucheOptionsFull
       })
     },
     getJoyas () {
@@ -655,6 +686,18 @@ export default {
 
         if (field === 'costo_total') {
           const monto = this.toNumber(value)
+          const joya = this.selectedJoyas.find(selected => selected.id === joyaId)
+          const referencia = this.joyaMontoVenta(joya)
+
+          if (monto < referencia) {
+            this.$alert.warning(this.mensajeMontoMinimo(joya))
+            return {
+              ...item,
+              costo_total: referencia,
+              adelanto: referencia
+            }
+          }
+
           return {
             ...item,
             costo_total: monto,
@@ -775,6 +818,12 @@ export default {
 
       if (this.ventaItems.some(item => this.toNumber(item.costo_total) <= 0)) {
         this.$alert.error('Cada joya debe tener un monto mayor a cero')
+        return
+      }
+
+      const ventaInvalida = this.selectedVentaJoyas.find(item => this.ventaMontoMenorReferencia(item))
+      if (ventaInvalida) {
+        this.$alert.error(this.mensajeMontoMinimo(ventaInvalida.joya))
         return
       }
 
@@ -953,8 +1002,6 @@ export default {
   }
 }
 </style>
-
-
 
 
 
