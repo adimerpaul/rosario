@@ -544,22 +544,26 @@ class PrestamoController extends Controller
         $items = $q->paginate($perPage)->appends($request->query());
         $collection = $q->get();
 
-        $detalle = $collection->map(fn ($prestamo) => [
+        $capitalRetrasados = $collection->sum(fn ($prestamo) => $this->capitalPrestamo($prestamo)['capital_pendiente']);
+
+        // Capital invertido se calcula sobre TODOS los prestamos activos (no solo los retrasados)
+        $detalle = $this->capitalActivosQuery($request)->get()->map(fn ($prestamo) => [
             'id' => $prestamo->id,
             'numero' => $prestamo->numero,
             'cliente' => $prestamo->cliente?->name,
             'ci' => $prestamo->cliente?->ci,
             'usuario' => $prestamo->user?->name,
             'fecha_limite' => $prestamo->fecha_limite,
-            'dias_retraso' => (int) $prestamo->dias_retraso,
+            'dias_retraso' => max(0, (int) $prestamo->dias_retraso),
             ...$this->capitalPrestamo($prestamo),
         ])->values();
 
         $summary = [
             'total' => $collection->count(),
             'saldo' => round((float) $collection->sum(fn ($prestamo) => (float) ($prestamo->saldo ?? 0)), 2),
-            // Capital invertido = lo que realmente sigue prestado (prestado - pagos a capital)
+            // Capital invertido = lo que sigue prestado (prestado - pagos a capital) de TODOS los activos
             'capital_invertido' => round((float) $detalle->sum('capital_pendiente'), 2),
+            'capital_invertido_retrasados' => round((float) $capitalRetrasados, 2),
             'capital_prestado' => round((float) $detalle->sum('valor_prestado'), 2),
             'capital_pagado' => round((float) $detalle->sum('capital_pagado'), 2),
             'capital_detalle' => $detalle,
@@ -659,6 +663,30 @@ class PrestamoController extends Controller
         }, $fileName, [
             'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
         ]);
+    }
+
+    protected function capitalActivosQuery(Request $request)
+    {
+        $hoy = now()->toDateString();
+        $diffExpr = DB::connection()->getDriverName() === 'sqlite'
+            ? 'CAST(julianday(?) - julianday(fecha_limite) AS INTEGER)'
+            : 'DATEDIFF(?, fecha_limite)';
+
+        $q = Prestamo::with(['cliente', 'user'])
+            ->where('estado', 'Activo')
+            ->select('*')
+            ->selectRaw("COALESCE({$diffExpr}, 0) as dias_retraso", [$hoy])
+            ->withSum(['pagos as capital_pagado' => function ($p) {
+                $p->where('estado', 'Activo')->whereIn('tipo_pago', ['TOTAL', 'SALDO']);
+            }], 'monto')
+            ->orderByDesc('dias_retraso')
+            ->orderBy('id');
+
+        if ($userId = $request->query('user_id')) {
+            $q->where('user_id', $userId);
+        }
+
+        return $q;
     }
 
     /**

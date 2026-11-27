@@ -192,3 +192,42 @@ it('exports overdue loans as excel-compatible file with weight and gold price', 
     expect($response->streamedContent())->toContain('4.00');
     expect($response->streamedContent())->toContain('1000.00');
 });
+
+it('calculates invested capital over all active loans, not only overdue ones', function () {
+    $admin = User::factory()->create(['role' => 'Administrador']);
+    Sanctum::actingAs($admin);
+
+    $cliente = Client::create([
+        'name' => 'CLIENTE TODOS',
+        'ci' => '9999999',
+        'status' => 'Confiable',
+        'cellphone' => '77773333',
+        'address' => 'ORURO',
+    ]);
+
+    $base = [
+        'fecha_creacion' => now()->subDays(20),
+        'cliente_id' => $cliente->id,
+        'user_id' => $admin->id,
+        'peso' => 5,
+        'merma' => 0,
+        'peso_neto' => 5,
+        'precio_oro' => 1000,
+        'valor_total' => 5000,
+        'interes' => 3,
+        'almacen' => 2,
+        'celular' => '77773333',
+        'detalle' => 'PRESTAMO',
+    ];
+
+    Prestamo::create([...$base, 'numero' => 'P0020-2026', 'fecha_limite' => now()->subDays(5)->toDateString(), 'valor_prestado' => 2000, 'estado' => 'Activo']);
+    Prestamo::create([...$base, 'numero' => 'P0021-2026', 'fecha_limite' => now()->addDays(10)->toDateString(), 'valor_prestado' => 3000, 'estado' => 'Activo']);
+    Prestamo::create([...$base, 'numero' => 'P0022-2026', 'fecha_limite' => now()->addDays(10)->toDateString(), 'valor_prestado' => 4000, 'estado' => 'Entregado']);
+
+    $this->getJson('/api/prestamosRetrasados?dias=1')
+        ->assertOk()
+        ->assertJsonPath('summary.total', 1)
+        ->assertJsonPath('summary.capital_invertido', 5000)
+        ->assertJsonPath('summary.capital_invertido_retrasados', 2000)
+        ->assertJsonCount(2, 'summary.capital_detalle');
+});
