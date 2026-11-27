@@ -70,6 +70,7 @@ class DailyCashController extends Controller
                 'metodo' => $this->normalizeMetodo($pago->metodo),
                 'fuente' => 'PAGO ORDEN',
                 'estado' => 'Activo',
+                'anulado' => $pago->estado === 'Anulado',
                 'key' => 'po-'.$pago->id,
             ];
         })->values();
@@ -176,6 +177,7 @@ class DailyCashController extends Controller
                 'metodo' => $this->normalizeMetodo($egreso->metodo ?? 'EFECTIVO'),
                 'fuente' => 'EGRESO',
                 'estado' => $egreso->estado ?? 'Activo',
+                'anulado' => $this->esReversionAnulacion($egreso->descripcion),
                 'key' => 'eg-'.$egreso->id,
             ];
         })->values();
@@ -326,6 +328,17 @@ class DailyCashController extends Controller
     /**
      * Una linea por metodo (EFECTIVO / QR) del adelanto de cada orden.
      */
+    /**
+     * Egresos automaticos creados al anular una orden o un pago de orden.
+     */
+    private function esReversionAnulacion(?string $descripcion): bool
+    {
+        $descripcion = strtoupper(trim((string) $descripcion));
+
+        return str_starts_with($descripcion, 'ANULACION ORDEN ')
+            || str_starts_with($descripcion, 'ANULACION PAGO ORDEN ');
+    }
+
     private function buildItemsOrdenAdelanto($ordenes)
     {
         return $ordenes->flatMap(function ($orden) {
@@ -347,6 +360,7 @@ class DailyCashController extends Controller
                 'usuario' => $orden->user->username ?? $orden->user->name ?? 'N/A',
                 'fuente' => 'ORDEN',
                 'estado' => 'Activo',
+                'anulado' => $orden->estado === 'Cancelada',
                 'mixto' => $mixto,
             ];
 
@@ -390,6 +404,7 @@ class DailyCashController extends Controller
                 'metodo' => $this->normalizeMetodo($pago->metodo),
                 'fuente' => 'PAGO ORDEN',
                 'estado' => 'Activo',
+                'anulado' => $pago->estado === 'Anulado',
                 'key' => 'po-'.$pago->id,
             ];
         })->values();
@@ -498,6 +513,7 @@ class DailyCashController extends Controller
                 'metodo' => $this->normalizeMetodo($egreso->metodo ?? 'EFECTIVO'),
                 'fuente' => 'EGRESO',
                 'estado' => $egreso->estado ?? 'Activo',
+                'anulado' => $this->esReversionAnulacion($egreso->descripcion),
                 'key' => 'eg-'.$egreso->id,
             ];
         })->values();

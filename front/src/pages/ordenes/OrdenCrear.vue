@@ -164,17 +164,20 @@
                                 class="hidden-file-input"
                                 @change="onFotoModeloPicked"
                               />
-                              <q-btn round dense color="primary" icon="photo_camera" class="q-mr-xs" @click="$refs.fotoModeloCamara.click()">
+                              <q-btn round dense color="primary" icon="photo_camera" class="q-mr-xs" :loading="fotoLoading" @click="abrirSelectorFoto('fotoModeloCamara')">
                                 <q-tooltip>Tomar foto con la cámara</q-tooltip>
                               </q-btn>
-                              <q-btn round dense outline color="primary" icon="photo_library" @click="$refs.fotoModeloInput.click()">
+                              <q-btn round dense outline color="primary" icon="photo_library" :disable="fotoLoading" @click="abrirSelectorFoto('fotoModeloInput')">
                                 <q-tooltip>Elegir de la galería</q-tooltip>
                               </q-btn>
                             </div>
                           </div>
                         </q-card-section>
                         <q-card-section class="q-pt-none">
-                          <q-img v-if="fotoModeloPreview" :src="fotoModeloPreview" class="foto-preview" fit="cover" />
+                          <div v-if="fotoModeloPreview" class="relative-position">
+                            <q-img :src="fotoModeloPreview" class="foto-preview" fit="cover" />
+                            <q-btn round dense size="sm" color="negative" icon="close" class="absolute-top-right q-ma-xs" @click="quitarFoto" />
+                          </div>
                           <div v-else class="foto-placeholder">
                             <q-icon name="photo_camera" size="30px" color="grey-5" />
                             <div class="text-caption text-grey-6 q-mt-xs">Sin foto</div>
@@ -194,7 +197,7 @@
                   </div>
 
                   <div class="q-mt-md text-right">
-                    <q-btn label="Cancelar" type="button" color="negative" @click="$router.push('/ordenes')" class="q-mr-sm" :loading="loading" />
+                    <q-btn label="Cancelar" type="button" color="negative" @click="cancelar" class="q-mr-sm" :loading="loading" />
                     <q-btn label="Guardar" type="submit" color="green" :loading="loading" />
                   </div>
                 </q-form>
@@ -232,6 +235,9 @@
 
 <script>
 import moment from 'moment'
+import { compressImage, dataUrlToFile } from 'src/utils/imageCompress'
+
+const DRAFT_KEY = 'orden_crear_draft'
 
 export default {
   name: 'OrdenCrearPage',
@@ -265,6 +271,7 @@ export default {
       reconocimiento: null,
       reconocimientoCampo: false,
       fotoModeloPreview: null,
+      fotoLoading: false,
       clientDialog: false,
       clientForm: {
         name: '',
@@ -281,6 +288,16 @@ export default {
     costoOro () {
       return Number(this.orden.peso || 0) * Number(this.precioOro.value || 0)
     }
+  },
+  watch: {
+    orden: {
+      deep: true,
+      handler () { this.saveDraft() }
+    },
+    check18Kilates () { this.saveDraft() }
+  },
+  created () {
+    this.restoreDraft()
   },
   async mounted () {
     this.getClientes()
@@ -392,19 +409,77 @@ export default {
       this.orden.cliente_id = cliente.id
       this.orden.celular = cliente.cellphone || ''
     },
-    onFotoModeloSelected (file) {
-      if (!file) {
-        this.fotoModeloPreview = null
-        return
-      }
-      this.fotoModeloPreview = URL.createObjectURL(file)
+    abrirSelectorFoto (ref) {
+      // En celulares el sistema puede cerrar la pestaña al abrir la cámara;
+      // guardamos el borrador antes para poder recuperarlo.
+      this.saveDraft()
+      this.$refs[ref].click()
     },
-    onFotoModeloPicked (event) {
+    saveDraft () {
+      try {
+        // eslint-disable-next-line no-unused-vars
+        const { foto_modelo, ...orden } = this.orden
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          orden,
+          check18Kilates: this.check18Kilates,
+          costoBase: this.costoBase,
+          foto: this.fotoModeloPreview,
+        }))
+      } catch (e) {
+        // Si la foto no cabe en localStorage, guardamos al menos los datos
+        try {
+          // eslint-disable-next-line no-unused-vars
+          const { foto_modelo, ...orden } = this.orden
+          localStorage.setItem(DRAFT_KEY, JSON.stringify({ orden, check18Kilates: this.check18Kilates, costoBase: this.costoBase }))
+        } catch (e2) { /* sin espacio */ }
+      }
+    },
+    restoreDraft () {
+      try {
+        const raw = localStorage.getItem(DRAFT_KEY)
+        if (!raw) return
+        const draft = JSON.parse(raw)
+        this.orden = { ...this.orden, ...draft.orden, foto_modelo: null }
+        this.check18Kilates = draft.check18Kilates ?? this.check18Kilates
+        this.costoBase = draft.costoBase || 0
+        if (draft.foto) {
+          this.fotoModeloPreview = draft.foto
+          this.orden.foto_modelo = dataUrlToFile(draft.foto, 'foto_modelo.jpg')
+        }
+        this.$q.notify({ type: 'info', message: 'Se recuperó la orden que estaba llenando', position: 'top' })
+      } catch (e) {
+        localStorage.removeItem(DRAFT_KEY)
+      }
+    },
+    clearDraft () {
+      localStorage.removeItem(DRAFT_KEY)
+    },
+    cancelar () {
+      this.clearDraft()
+      this.$router.push('/ordenes')
+    },
+    async onFotoModeloPicked (event) {
       const file = event?.target?.files?.[0] || null
       if (event?.target) event.target.value = ''
       if (!file) return
-      this.orden.foto_modelo = file
-      this.onFotoModeloSelected(file)
+      this.fotoLoading = true
+      try {
+        const dataUrl = await compressImage(file)
+        this.fotoModeloPreview = dataUrl
+        this.orden.foto_modelo = dataUrlToFile(dataUrl, 'foto_modelo.jpg')
+      } catch (e) {
+        // Si no se pudo comprimir, se usa el archivo original
+        this.orden.foto_modelo = file
+        this.fotoModeloPreview = URL.createObjectURL(file)
+      } finally {
+        this.fotoLoading = false
+        this.saveDraft()
+      }
+    },
+    quitarFoto () {
+      this.orden.foto_modelo = null
+      this.fotoModeloPreview = null
+      this.saveDraft()
     },
     guardarOrden () {
       if (!this.orden.cliente_id) {
@@ -432,6 +507,7 @@ export default {
       })
 
       this.$axios.post('ordenes', formData).then(() => {
+        this.clearDraft()
         this.$alert.success('Orden creada con éxito')
         this.$router.push('/ordenes')
       }).catch(err => {

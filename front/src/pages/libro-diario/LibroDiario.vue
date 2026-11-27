@@ -30,6 +30,8 @@
         </div>
 
         <div class="col-12 col-md-6 flex items-center justify-end q-gutter-sm">
+          <q-toggle v-model="ocultarAnulados" label="Ocultar anulados" dense color="negative" />
+
           <q-btn style="width: 150px" size="12px" dense color="grey" icon="refresh" label="Actualizar" no-caps :loading="loading" @click="fetchDiario" />
           <q-btn style="width: 170px" size="12px" dense color="positive" icon="add_circle" label="Registrar ingreso" no-caps @click="openIngresoDialog" />
           <q-btn style="width: 170px" size="12px" dense color="negative" icon="remove_circle" label="Registrar egreso" no-caps @click="openEgresoDialog" />
@@ -118,7 +120,8 @@
                 <td class="text-left diario-col-metodo">{{ it.metodo || '-' }}</td>
                 <td class="text-left diario-col-fuente">{{ it.fuente }}</td>
                 <td class="text-left diario-col-estado">
-                  <q-chip dense :color="it.estado === 'Activo' ? 'green-6' : 'grey-6'" text-color="white">
+                  <q-chip v-if="it.anulado" dense color="red-6" text-color="white">Anulado</q-chip>
+                  <q-chip v-else dense :color="it.estado === 'Activo' ? 'green-6' : 'grey-6'" text-color="white">
                     {{ it.estado }}
                   </q-chip>
                 </td>
@@ -187,7 +190,8 @@
                 <td class="text-left diario-col-metodo">{{ it.metodo || 'EFECTIVO' }}</td>
                 <td class="text-left diario-col-fuente">{{ it.fuente }}</td>
                 <td class="text-left diario-col-estado">
-                  <q-chip dense :color="it.estado === 'Activo' ? 'green-6' : 'grey-6'" text-color="white">
+                  <q-chip v-if="it.anulado" dense color="red-6" text-color="white">Anulado</q-chip>
+                  <q-chip v-else dense :color="it.estado === 'Activo' ? 'green-6' : 'grey-6'" text-color="white">
                     {{ it.estado }}
                   </q-chip>
                 </td>
@@ -425,6 +429,7 @@ export default {
       totalEgresos: 0,
       totalCaja: 0,
       isUserFiltered: false,
+      ocultarAnulados: localStorage.getItem('libro_diario_ocultar_anulados') === '1',
 
       loading: false,
       loadingSave: false,
@@ -457,11 +462,11 @@ export default {
     },
 
     ingresosActivos () {
-      return (this.items_ingresos || []).filter(x => (x.estado || 'Activo') === 'Activo')
+      return (this.items_ingresos || []).filter(x => (x.estado || 'Activo') === 'Activo' && this.pasaFiltroAnulados(x))
     },
 
     egresosActivos () {
-      return (this.items_egresos || []).filter(x => (x.estado || 'Activo') === 'Activo')
+      return (this.items_egresos || []).filter(x => (x.estado || 'Activo') === 'Activo' && this.pasaFiltroAnulados(x))
     },
 
     ajusteSuma () {
@@ -478,6 +483,7 @@ export default {
       const base = this.detalleContext.tipo === 'ingresos' ? this.items_ingresos : this.items_egresos
       return (base || []).filter(x =>
         (x.estado || 'Activo') === 'Activo' &&
+        this.pasaFiltroAnulados(x) &&
         (x.metodo || 'EFECTIVO') === this.detalleContext.metodo
       )
     }
@@ -486,7 +492,8 @@ export default {
   watch: {
     fecha () { this.fetchDiario() },
     usuario () { this.fetchDiario() },
-    metodo () { this.fetchDiario() }
+    metodo () { this.fetchDiario() },
+    ocultarAnulados (val) { localStorage.setItem('libro_diario_ocultar_anulados', val ? '1' : '0') }
   },
 
   mounted () {
@@ -497,6 +504,9 @@ export default {
   },
 
   methods: {
+    pasaFiltroAnulados (item) {
+      return !(this.ocultarAnulados && item?.anulado)
+    },
     currency (n) { return `${Number(n || 0).toFixed(2)} Bs.` },
     splitDescripcion (descripcion) {
       const text = String(descripcion || '').trim()

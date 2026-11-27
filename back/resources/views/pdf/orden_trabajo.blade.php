@@ -162,7 +162,7 @@
                         <span class="label-float">Trabajo de Joya</span>
                         <div class="value-lg" style="line-height: 1.25;">
                             {{ $detalleTrabajo }}
-                            @if($orden->peso)
+                            @if($orden->peso && $orden->tipo !== 'Venta directa')
                                 / Peso: {{ number_format((float) $orden->peso, 2) }} gr.
                             @endif
                             @if($kilates !== '')

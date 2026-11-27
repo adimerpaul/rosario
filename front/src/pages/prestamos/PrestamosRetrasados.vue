@@ -108,12 +108,15 @@
           <div class="col-12 col-md-3">
             <q-card bordered flat class="bg-blue-1">
               <q-card-section class="q-pa-sm">
-                <div class="text-caption text-blue-9 text-weight-bold">Capital invertido</div>
+                <div class="text-caption text-blue-9 text-weight-bold">Capital invertido (todos los activos)</div>
                 <div class="row items-center justify-between q-gutter-sm">
                   <div>
                     <div class="text-h6">{{ money(summary.capital_invertido) }}</div>
                     <div class="text-caption text-grey-7">
                       Prestado {{ money(summary.capital_prestado) }} - Pagado {{ money(summary.capital_pagado) }}
+                    </div>
+                    <div class="text-caption text-orange-9">
+                      En retrasados: {{ money(summary.capital_invertido_retrasados) }}
                     </div>
                   </div>
                   <q-btn
@@ -253,7 +256,7 @@
           <div>
             <div class="text-h6">Detalle de capital invertido</div>
             <div class="text-caption text-grey-7">
-              Capital que sigue prestado en los prestamos retrasados (filtros actuales): prestado menos pagos a capital.
+              Capital que sigue prestado en TODOS los prestamos activos (retrasados o no): prestado menos pagos a capital.
             </div>
           </div>
           <q-space />
@@ -412,6 +415,7 @@ export default {
         total: 0,
         saldo: 0,
         capital_invertido: 0,
+        capital_invertido_retrasados: 0,
         capital_prestado: 0,
         capital_pagado: 0,
         capital_detalle: [],
