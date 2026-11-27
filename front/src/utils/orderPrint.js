@@ -224,9 +224,10 @@ function buildOrderPrintModel (order, precioOro, axiosInstance) {
     celular: order?.cliente?.cellphone || 'N/A',
     detalle: [
       order?.detalle || '-',
-      `Peso: ${order?.peso || 0} gr.`,
+      // En ventas directas no se muestra el peso de la joya
+      order?.tipo === 'Venta directa' ? null : `Peso: ${order?.peso || 0} gr.`,
       `Oro: ${order?.kilates18 || '-'}`
-    ].join(' / '),
+    ].filter(Boolean).join(' / '),
     costoTotal: money(order?.costo_total),
     adelanto: money(Number(order?.adelanto || 0) + Number(order?.totalPagos || 0)),
     saldo: money(order?.saldo),
