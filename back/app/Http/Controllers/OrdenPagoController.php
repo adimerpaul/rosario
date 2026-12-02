@@ -69,9 +69,12 @@ class OrdenPagoController extends Controller
         $pagado = $orden->pagos()->where('estado', 'Activo')->sum('monto');
         $orden->saldo = max(0, $orden->costo_total - $pagado - $orden->adelanto);
         if ($orden->estado !== 'Cancelada') {
-            $orden->estado = $orden->saldo <= 0
-                ? 'Entregado'
-                : ($orden->tipo === 'Venta directa' ? 'Reservado' : 'Pendiente');
+            if ($orden->tipo === 'Venta directa') {
+                $orden->estado = $orden->saldo <= 0 ? 'Entregado' : 'Reservado';
+            } elseif ($orden->saldo > 0 || $orden->estado !== 'Entregado') {
+                // Orden de trabajo: pagar no la entrega; solo el boton "pagar y entregar"
+                $orden->estado = 'Pendiente';
+            }
         }
         $orden->save();
         $this->syncVentaDirectaJoyaVendida($orden->fresh());
