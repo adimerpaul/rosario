@@ -605,7 +605,8 @@ class OrdenController extends Controller
                 'costo_total' => $costoTotal,
                 'adelanto' => $adelanto,
                 'saldo' => max(0, (float) $request->input('saldo', $costoTotal - $adelanto)),
-                'estado' => $request->input('estado', $costoTotal - $adelanto <= 0 ? 'Entregado' : 'Pendiente'),
+                // Solo se marca Entregado con el boton "pagar y entregar" (pagarTodo)
+                'estado' => $request->input('estado', 'Pendiente'),
                 'joya_id' => $request->input('joya_id'),
             ]);
 
@@ -957,9 +958,13 @@ class OrdenController extends Controller
         $orden->saldo = max(0, (float) ($orden->costo_total ?? 0) - ((float) ($orden->adelanto ?? 0) + $pagado));
 
         if ($orden->estado !== 'Cancelada') {
-            $orden->estado = $orden->saldo <= 0
-                ? 'Entregado'
-                : ($orden->tipo === 'Venta directa' ? 'Reservado' : 'Pendiente');
+            if ($orden->tipo === 'Venta directa') {
+                $orden->estado = $orden->saldo <= 0 ? 'Entregado' : 'Reservado';
+            } elseif ($orden->saldo > 0 && $orden->estado === 'Entregado') {
+                // Una orden con saldo no puede quedar entregada; sin saldo
+                // solo se entrega con el boton "pagar y entregar" (pagarTodo)
+                $orden->estado = 'Pendiente';
+            }
         }
 
         $orden->save();

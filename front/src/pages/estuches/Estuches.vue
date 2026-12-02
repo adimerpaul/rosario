@@ -460,9 +460,32 @@ export default {
         this.loading = false
       })
     },
+    confirmarConPassword(title, message, okLabel = 'Eliminar') {
+      return new Promise(resolve => {
+        this.$q.dialog({
+          title,
+          message: `${message} Ingrese la contraseña de autorización.`,
+          prompt: {
+            model: '',
+            type: 'password',
+            label: 'Contraseña',
+            rules: [val => val === 'Rosa123' || 'La contraseña es incorrecta']
+          },
+          ok: { label: okLabel, color: 'negative', noCaps: true },
+          cancel: { label: 'Cancelar', color: 'primary', noCaps: true },
+          persistent: true
+        }).onOk(password => {
+          if (password !== 'Rosa123') {
+            this.$alert.error('Contraseña incorrecta')
+            return
+          }
+          resolve()
+        })
+      })
+    },
     quitarJoyaDeEstuche(joya) {
-      this.$alert.dialog(`¿Desea quitar ${joya.nombre} del estuche?`)
-        .onOk(() => {
+      this.confirmarConPassword('Quitar joya', `¿Desea quitar ${joya.nombre} del estuche?`, 'Quitar')
+        .then(() => {
           this.loading = true
           this.$axios.post(`joyas/${joya.id}/quitar-estuche`)
             .then(() => {
@@ -526,8 +549,8 @@ export default {
       })
     },
     deleteVitrina(vitrina) {
-      this.$alert.dialog(`¿Desea eliminar la vitrina ${vitrina.nombre}?`)
-        .onOk(() => {
+      this.confirmarConPassword('Eliminar vitrina', `¿Desea eliminar la vitrina ${vitrina.nombre}?`)
+        .then(() => {
           this.loading = true
           this.$axios.delete(`vitrinas/${vitrina.id}`)
             .then(() => {
@@ -543,8 +566,8 @@ export default {
         })
     },
     deleteColumna(columna) {
-      this.$alert.dialog(`¿Desea eliminar la columna ${columna.codigo}?`)
-        .onOk(() => {
+      this.confirmarConPassword('Eliminar columna', `¿Desea eliminar la columna ${columna.codigo}?`)
+        .then(() => {
           this.loading = true
           this.$axios.delete(`vitrina-columnas/${columna.id}`)
             .then(() => {
@@ -560,8 +583,8 @@ export default {
         })
     },
     deleteEstuche(estuche) {
-      this.$alert.dialog(`¿Desea eliminar el estuche ${estuche.nombre}?`)
-        .onOk(() => {
+      this.confirmarConPassword('Eliminar estuche', `¿Desea eliminar el estuche ${estuche.nombre}?`)
+        .then(() => {
           this.loading = true
           this.$axios.delete(`estuches/${estuche.id}`)
             .then(() => {
