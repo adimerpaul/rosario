@@ -9,7 +9,7 @@
           </div>
           <div class="col-12 col-md-auto">
             <div class="row q-gutter-sm">
-              <q-btn color="primary" no-caps icon="refresh" label="Actualizar" :loading="loading" @click="getVentas" />
+              <q-btn color="primary" no-caps icon="refresh" label="Actualizar" :loading="loading" @click="getVentas(); getOrdenesBusqueda()" />
               <q-btn-dropdown color="dark" no-caps icon="print" label="Impresiones">
                 <q-list dense>
                   <q-item clickable v-close-popup @click="openReportDialog('ventas_detalle')">
@@ -98,7 +98,7 @@
               <q-input v-model="filters.fecha" type="date" outlined dense clearable label="Fecha" />
             </div>
             <div class="col-12 col-md-6">
-              <q-input v-model="filters.search" outlined dense debounce="350" clearable label="Buscar por codigo, joya o cliente">
+              <q-input v-model="filters.search" outlined dense debounce="350" clearable label="Buscar por codigo, joya o cliente (ventas y ordenes)">
                 <template #append><q-icon name="search" /></template>
               </q-input>
             </div>
@@ -106,6 +106,10 @@
         </q-card-section>
 
         <q-card-section class="q-pt-none">
+          <div v-if="ordenesBusqueda.length && ventas.length" class="row items-center q-mb-sm">
+            <q-icon name="sell" color="primary" size="20px" class="q-mr-xs" />
+            <div class="text-subtitle1 text-weight-bold text-primary">Ventas de joyas</div>
+          </div>
           <div class="row q-col-gutter-sm">
             <div v-for="venta in ventas" :key="venta.id" class="col-12 col-sm-6 col-lg-4 col-xl-3">
               <q-card flat bordered class="venta-card">
@@ -117,6 +121,9 @@
                     </q-avatar>
                     <div class="q-ml-sm col">
                       <div class="row items-center no-wrap">
+                        <q-badge v-if="ordenesBusqueda.length" color="primary" class="q-mr-sm tipo-badge">
+                          <q-icon name="sell" size="12px" class="q-mr-xs" /> VENTA
+                        </q-badge>
                         <div class="text-subtitle2 text-weight-bold">{{ venta.numero }}</div>
                         <q-space />
                         <q-chip dense :color="estadoColor(venta.estado_joya)" text-color="white">{{ venta.estado_joya }}</q-chip>
@@ -205,7 +212,7 @@
             </div>
           </div>
 
-          <div v-if="!ventas.length && !loading" class="empty-block">
+          <div v-if="!ventas.length && !loading && !ordenesBusqueda.length" class="empty-block">
             <q-icon name="sell" size="44px" color="grey-5" />
             <div class="text-subtitle2 q-mt-sm">No hay joyas para los filtros seleccionados</div>
           </div>
@@ -239,6 +246,76 @@
                 direction-links
                 @update:model-value="getVentas"
               />
+            </div>
+          </div>
+        </q-card-section>
+
+        <q-separator v-if="ordenesBusqueda.length || ordenesLoading" />
+
+        <q-card-section v-if="ordenesBusqueda.length || ordenesLoading" class="q-pt-sm">
+          <div class="row items-center q-mb-sm">
+            <q-icon name="build" color="deep-purple" size="20px" class="q-mr-xs" />
+            <div class="text-subtitle1 text-weight-bold text-deep-purple">
+              Ordenes de trabajo encontradas ({{ ordenesTotal }})
+            </div>
+            <q-spinner v-if="ordenesLoading" color="deep-purple" size="18px" class="q-ml-sm" />
+            <q-space />
+            <q-btn
+              v-if="ordenesTotal > ordenesBusqueda.length"
+              flat dense no-caps color="deep-purple" icon-right="open_in_new"
+              :label="`Ver las ${ordenesTotal} en Ordenes`"
+              @click="$router.push('/ordenes')"
+            />
+          </div>
+          <div class="row q-col-gutter-sm">
+            <div v-for="orden in ordenesBusqueda" :key="'orden-' + orden.id" class="col-12 col-sm-6 col-lg-4 col-xl-3">
+              <q-card flat bordered class="venta-card orden-card">
+                <div class="venta-card__strip orden-card__strip"></div>
+                <q-card-section class="q-pb-xs">
+                  <div class="row items-center no-wrap">
+                    <q-badge color="deep-purple" class="q-mr-sm tipo-badge">
+                      <q-icon name="build" size="12px" class="q-mr-xs" /> ORDEN
+                    </q-badge>
+                    <div class="text-subtitle2 text-weight-bold">#{{ orden.numero }}</div>
+                    <q-space />
+                    <q-chip dense text-color="white" :color="ordenEstadoColor(orden.estado)">{{ orden.estado }}</q-chip>
+                  </div>
+                  <div class="text-body2 text-weight-bold ellipsis">{{ orden.cliente?.name || 'N/A' }}</div>
+                  <div class="text-caption text-grey-7">
+                    {{ orden.cliente?.cellphone || '' }}
+                    · Creado {{ formatDateTime(orden.fecha_creacion) }}
+                  </div>
+                  <div class="text-caption text-grey-7">
+                    Entrega: {{ orden.fecha_entrega ? formatDateTime(orden.fecha_entrega) : '—' }}
+                  </div>
+                  <div class="text-body2 q-mt-xs ellipsis-2-lines">{{ orden.detalle }}</div>
+                </q-card-section>
+                <q-card-section class="q-pt-none">
+                  <div class="row q-col-gutter-sm">
+                    <div class="col-4">
+                      <div class="text-caption text-grey-7">Total</div>
+                      <div class="text-weight-bold">{{ money(orden.costo_total) }}</div>
+                    </div>
+                    <div class="col-4">
+                      <div class="text-caption text-grey-7">Adelanto</div>
+                      <div class="text-weight-bold">{{ money(Number(orden.adelanto || 0) + Number(orden.totalPagos || 0)) }}</div>
+                    </div>
+                    <div class="col-4">
+                      <div class="text-caption text-grey-7">Saldo</div>
+                      <div class="text-weight-bold">{{ money(orden.saldo) }}</div>
+                    </div>
+                  </div>
+                  <div class="row items-center q-mt-sm text-caption text-grey-7">
+                    <q-icon name="account_circle" size="16px" class="q-mr-xs" />
+                    {{ orden.user?.name || 'Sin usuario' }}
+                  </div>
+                </q-card-section>
+                <q-separator />
+                <q-card-actions align="right" class="q-pa-sm">
+                  <q-btn dense flat no-caps color="primary" icon="print" label="Imprimir" @click="imprimirVenta(orden.id)" />
+                  <q-btn dense flat no-caps icon="edit" label="Ver / Editar" @click="$router.push('/ordenes/editar/' + orden.id)" />
+                </q-card-actions>
+              </q-card>
             </div>
           </div>
         </q-card-section>
@@ -395,6 +472,10 @@ export default {
     return {
       loading: false,
       ventas: [],
+      ordenesBusqueda: [],
+      ordenesTotal: 0,
+      ordenesLoading: false,
+      ordenesRequestId: 0,
       usuarios: [],
       vitrinas: [],
       reportLoading: false,
@@ -578,6 +659,38 @@ export default {
       }).finally(() => {
         this.loading = false
       })
+    },
+    // Busca tambien en ordenes de trabajo para no tener que ir a /ordenes
+    getOrdenesBusqueda () {
+      const search = (this.filters.search || '').trim()
+      const requestId = ++this.ordenesRequestId
+      if (!search) {
+        this.ordenesBusqueda = []
+        this.ordenesTotal = 0
+        this.ordenesLoading = false
+        return
+      }
+      this.ordenesLoading = true
+      this.$axios.get('ordenes', {
+        params: { tipo: 'Orden', search, per_page: 12 }
+      }).then(({ data }) => {
+        if (requestId !== this.ordenesRequestId) return
+        this.ordenesBusqueda = data.data || []
+        this.ordenesTotal = data.total || this.ordenesBusqueda.length
+      }).catch(err => {
+        if (requestId !== this.ordenesRequestId) return
+        this.ordenesBusqueda = []
+        this.ordenesTotal = 0
+        this.$alert.error(err.response?.data?.message || 'Error al buscar ordenes')
+      }).finally(() => {
+        if (requestId === this.ordenesRequestId) this.ordenesLoading = false
+      })
+    },
+    ordenEstadoColor (estado) {
+      if (estado === 'Pendiente') return 'positive'
+      if (estado === 'Entregado') return 'red-6'
+      if (estado === 'Cancelada') return 'orange-8'
+      return 'grey'
     },
     onChangePerPage () {
       this.pagination.page = 1
@@ -795,6 +908,7 @@ export default {
     'filters.search' () {
       this.pagination.page = 1
       this.getVentas()
+      this.getOrdenesBusqueda()
     }
   }
 }
@@ -853,6 +967,21 @@ export default {
 
 .venta-card__strip--info {
   background: #1976d2;
+}
+
+.orden-card {
+  background: #f8f5fc;
+  border-color: #d1c4e9;
+}
+
+.orden-card__strip {
+  background: #673ab7;
+}
+
+.tipo-badge {
+  font-weight: 700;
+  letter-spacing: .5px;
+  padding: 3px 6px;
 }
 
 .empty-block {

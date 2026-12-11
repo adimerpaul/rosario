@@ -10,6 +10,8 @@ class IngresoController extends Controller
     // Lista por fecha (para Libro Diario)
     public function index(Request $request)
     {
+        abort_unless($request->user()?->role === 'Administrador', 403, 'No autorizado');
+
         $date = $request->query('date'); // YYYY-MM-DD
         $q = Ingreso::with(['user:id,name'])
             ->when($date, fn($qq) => $qq->whereDate('fecha', $date))

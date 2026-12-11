@@ -196,7 +196,7 @@ export default {
           title: 'Libro diario',
           icon: 'menu_book',
           links: [
-            { title: 'Libro diario', caption: 'Control diario de caja', icon: 'auto_stories', activeIcon: 'auto_stories', link: '/libro-diario', can: ['Administrador', 'Vendedor'] }
+            { title: 'Libro diario', caption: 'Control diario de caja', icon: 'auto_stories', activeIcon: 'auto_stories', link: '/libro-diario', can: 'Administrador' }
           ]
         }
       ]

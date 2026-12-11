@@ -14,17 +14,20 @@
             <q-select v-model="filters.user_id" :options="usuarios" option-label="name" option-value="id"
                       label="Usuario" dense outlined emit-value map-options/>
           </div>
-          <div class="col-12 col-md-3">
+          <div class="col-6 col-md-2">
             <q-select v-model="filters.estado" :options="estados" label="Estado" dense outlined/>
+          </div>
+          <div class="col-6 col-md-2">
+            <q-select v-model="filters.tipo" :options="tiposOptions" label="Tipo" dense outlined emit-value map-options/>
           </div>
 
           <!-- Búsqueda -->
-          <div class="col-12 col-md-6">
+          <div class="col-12 col-md-5">
             <q-input
               v-model="filters.search"
               dense
               outlined
-              placeholder="Buscar por Nº orden, nombre o CI..."
+              placeholder="Buscar por Nº orden/venta, nombre o CI..."
               :debounce="400"
               @keyup.enter="getOrdenes"
             >
@@ -115,14 +118,23 @@
                 :key="orden.id"
                 class="col-12 col-md-4"
               >
-                <q-card bordered flat class="order-card">
+                <q-card bordered flat class="order-card" :class="{ 'order-card--venta': esVenta(orden) }">
                   <!-- franja de color por estado -->
                   <div class="status-strip" :style="{ backgroundColor: getEstadoColor(orden.estado) }"></div>
 
                   <q-card-section class="q-pb-xs card-head-section">
                     <div class="row items-center no-wrap order-card-header">
                       <div class="order-main-meta">
-                        <div class="text-weight-bold order-number-line">#{{ orden.numero }}</div>
+                        <div class="text-weight-bold order-number-line row items-center no-wrap">
+                          <q-badge
+                            :color="esVenta(orden) ? 'blue-8' : 'deep-purple'"
+                            class="q-mr-sm tipo-badge"
+                          >
+                            <q-icon :name="esVenta(orden) ? 'sell' : 'build'" size="12px" class="q-mr-xs"/>
+                            {{ esVenta(orden) ? 'VENTA' : 'ORDEN' }}
+                          </q-badge>
+                          #{{ orden.numero }}
+                        </div>
                         <div class="text-caption order-date-lines">
                           <div>Creado: {{ formatDateTime(orden.fecha_creacion) }}</div>
                           <div>
@@ -161,8 +173,9 @@
                       </div>
                     </div>
                     <div class="order-detail-block">
+                      <div v-if="esVenta(orden)"><span class="text-bold">Joya:</span> {{ joyasTexto(orden) }}</div>
                       <div><span class="text-bold">Detalle:</span> {{ orden.detalle }}</div>
-                      <div><span class="text-bold">Peso:</span> {{ orden.peso }} g</div>
+                      <div v-if="!esVenta(orden)"><span class="text-bold">Peso:</span> {{ orden.peso }} g</div>
                     </div>
 
                     <div class="row q-mt-xs">
@@ -196,10 +209,12 @@
                   <q-separator />
 
                   <q-card-actions align="between" class="q-pa-sm">
-                    <q-btn dense flat no-caps icon="edit" label="Editar" @click="$router.push('/ordenes/editar/' + orden.id)" />
+                    <q-btn v-if="!esVenta(orden)" dense flat no-caps icon="edit" label="Editar" @click="$router.push('/ordenes/editar/' + orden.id)" />
+                    <q-btn v-else dense flat no-caps color="blue-8" icon="sell" label="Ver en ventas" @click="$router.push('/ventas-joyas')" />
                     <div>
                       <q-btn dense flat no-caps icon="payment" @click="pagarTodo(orden)" />
-                      <q-btn-dropdown dense flat no-caps dropdown-icon="arrow_drop_down" icon="print">
+                      <q-btn v-if="esVenta(orden)" dense flat no-caps icon="print" @click="imprimirOrdenDirecto(orden.id)" />
+                      <q-btn-dropdown v-else dense flat no-caps dropdown-icon="arrow_drop_down" icon="print">
                         <q-list dense style="min-width: 220px">
 <!--                          <q-item clickable v-close-popup @click="imprimirOrdenPdf(orden.id)">-->
 <!--                            <q-item-section avatar><q-icon name="picture_as_pdf" /></q-item-section>-->
@@ -331,11 +346,17 @@ export default {
       ordenes: [],
       usuarios: [],
       estados: ['Todos', 'Pendiente', 'Entregado', 'Cancelada'],
+      tiposOptions: [
+        { label: 'Todos', value: null },
+        { label: 'Órdenes', value: 'Orden' },
+        { label: 'Ventas', value: 'Venta directa' }
+      ],
       filters: {
         fecha_inicio: null,
         fecha_fin: null,
         user_id: null,
         estado: 'Todos',
+        tipo: null,
         search: ''
       },
       resumen: { total: 0, adelanto: 0, saldo: 0 },
@@ -475,7 +496,7 @@ export default {
       this.$axios.get('ordenes', {
         params: {
           ...this.filters,
-          tipo: 'Orden',
+          ordenes_primero: 1,
           page: this.pagination.page,
           per_page: this.pagination.rowsPerPage
         }
@@ -581,6 +602,12 @@ export default {
           this.savingPagoTodo = false
         })
     },
+    esVenta (orden) { return orden.tipo === 'Venta directa' },
+    joyasTexto (orden) {
+      const nombres = (orden.joyas || []).map(j => j.nombre).filter(Boolean)
+      if (!nombres.length && orden.joya?.nombre) nombres.push(orden.joya.nombre)
+      return nombres.join(', ') || '—'
+    },
     money (v) { return Number(v || 0).toFixed(2) },
     formatDateTime (v) {
       if (!v) return '—'
@@ -595,6 +622,7 @@ export default {
     'filters.fecha_fin'    () { this.resetToFirst(); this.getOrdenes() },
     'filters.user_id'      () { this.resetToFirst(); this.getOrdenes() },
     'filters.estado'       () { this.resetToFirst(); this.getOrdenes() },
+    'filters.tipo'         () { this.resetToFirst(); this.getOrdenes() },
     'filters.search'       () { this.resetToFirst(); this.getOrdenes() }
   }
 }
@@ -641,6 +669,15 @@ export default {
 .order-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 22px rgba(0,0,0,.08);
+}
+.order-card--venta {
+  background: #f1f7fe;
+  border-color: #bbdefb;
+}
+.tipo-badge {
+  font-weight: 700;
+  letter-spacing: .5px;
+  padding: 3px 6px;
 }
 .status-strip {
   position: absolute;
