@@ -415,7 +415,8 @@ function buildPrestamoPagosModel (prestamo, pagos) {
     fechaCreacion: prestamo?.fecha_creacion ? moment(prestamo.fecha_creacion).format('DD/MM/YYYY') : '—',
     mesCancelado: prestamo?.fecha_limite ? moment(prestamo.fecha_limite).format('DD/MM/YYYY') : '—',
     mesVencimiento: prestamo?.fecha_cancelacion ? moment(prestamo.fecha_cancelacion).format('DD/MM/YYYY') : '—',
-    saldoActual: Number(prestamo?.saldo || 0),
+    capital: Number(prestamo?.total_deuda || 0),
+    interes: Number(prestamo?.deuda_interes || 0),
     pagos: pagosNormalizados
   }
 }
@@ -524,10 +525,18 @@ export async function printDetallePagosPrestamoDirecto (axiosInstance, prestamoI
         </tr>
       </table>
 
-      <div class="box center" style="margin-top:8px; border-width:2px;">
-        <div class="label">Saldo actual</div>
-        <div style="font-size:18px; font-weight:800;">${escapeHtml(money(model.saldoActual))} Bs</div>
-      </div>
+      <table class="grid" style="margin-top:8px;">
+        <tr>
+          <td class="box center" style="width:50%; border-width:2px;">
+            <div class="label">Capital</div>
+            <div style="font-size:18px; font-weight:800;">${escapeHtml(money(model.capital))} Bs</div>
+          </td>
+          <td class="box center" style="width:50%; border-width:2px;">
+            <div class="label">Interes</div>
+            <div style="font-size:18px; font-weight:800;">${escapeHtml(money(model.interes))} Bs</div>
+          </td>
+        </tr>
+      </table>
 
       <div class="box" style="margin-top:8px;">
         <table style="width:100%; border-collapse:collapse;">

@@ -19,7 +19,7 @@ const routes = [
         meta: {requiresAuth: true},
       },
       {path: '/configuraciones', component: () => import('pages/configuraciones/Configuraciones.vue'), meta: {requiresAuth: true}},
-      {path: '/libro-diario', component: () => import('pages/libro-diario/LibroDiario.vue'), meta: {requiresAuth: true}},
+      {path: '/libro-diario', component: () => import('pages/libro-diario/LibroDiario.vue'), meta: {requiresAuth: true, roles: ['Administrador']}},
       {
         path: '/prestamos',
         component: () => import('pages/prestamos/Prestamos.vue'),

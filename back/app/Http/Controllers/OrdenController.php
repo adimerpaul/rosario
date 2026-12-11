@@ -376,8 +376,14 @@ class OrdenController extends Controller
 
     public function index(Request $request)
     {
-        $query = Orden::with(['user:id,name', 'cliente:id,name,ci,cellphone', 'joya.estucheItem.columna.vitrina', 'joyas.estucheItem.columna.vitrina'])
-            ->orderByDesc('fecha_creacion');
+        $query = Orden::with(['user:id,name', 'cliente:id,name,ci,cellphone', 'joya.estucheItem.columna.vitrina', 'joyas.estucheItem.columna.vitrina']);
+
+        // Ordenes de trabajo arriba y ventas directas abajo
+        if ($request->boolean('ordenes_primero')) {
+            $query->orderByRaw("CASE WHEN tipo = 'Venta directa' THEN 1 ELSE 0 END");
+        }
+
+        $query->orderByDesc('fecha_creacion');
 
         if ($request->filled('tipo')) {
             $tipo = $request->input('tipo');

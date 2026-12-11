@@ -11,6 +11,8 @@ class DailyCashController extends Controller
 {
     public function show(Request $request)
     {
+        abort_unless($request->user()?->role === 'Administrador', 403, 'No autorizado');
+
         $date = $request->query('date', now()->toDateString());
         $metodoPago = $request->query('metodo_pago');
         $username = $request->query('usuario');
@@ -228,6 +230,8 @@ class DailyCashController extends Controller
 
     public function storeOrUpdate(Request $request)
     {
+        abort_unless($request->user()?->role === 'Administrador', 403, 'No autorizado');
+
         $data = $request->validate([
             'date' => 'required|date|before_or_equal:today',
             'opening_amount' => 'required|numeric|min:0',

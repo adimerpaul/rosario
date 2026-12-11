@@ -34,3 +34,12 @@ it('allows an admin user to change another user role', function () {
 
     expect($user->fresh()->role)->toBe('Administrador');
 });
+
+it('prevents a non admin user from viewing libro diario', function () {
+    Sanctum::actingAs(User::factory()->create(['role' => 'Vendedor']));
+
+    $this->getJson('/api/daily-cash')->assertForbidden();
+    $this->postJson('/api/daily-cash', [])->assertForbidden();
+    $this->getJson('/api/ingresos')->assertForbidden();
+    $this->getJson('/api/egresos')->assertForbidden();
+});
