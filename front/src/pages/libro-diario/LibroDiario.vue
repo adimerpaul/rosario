@@ -41,22 +41,22 @@
       <q-separator />
 
       <q-card-section class="row q-col-gutter-sm">
-        <div class="col-12 col-md-3">
+        <div v-if="isAdmin" class="col-12 col-md-3">
           <div class="text-caption text-grey-7">{{ isUserFiltered ? 'NETO DEL USUARIO' : 'TOTAL CAJA (neto)' }}</div>
           <div class="text-h6">{{ currency(totalCaja) }}</div>
         </div>
 
-        <div class="col-12 col-md-3 bg-green text-white">
+        <div v-if="isAdmin" class="col-12 col-md-3 bg-green text-white">
           <div class="text-caption text-white">{{ isUserFiltered ? 'TOTAL INGRESOS DEL USUARIO' : 'TOTAL INGRESOS (incluye caja)' }}</div>
           <div class="text-h6">{{ currency(totalIngresos) }}</div>
         </div>
 
-        <div class="col-12 col-md-3 bg-red text-white">
+        <div v-if="isAdmin" class="col-12 col-md-3 bg-red text-white">
           <div class="text-caption text-white">TOTAL EGRESOS</div>
           <div class="text-h6">{{ currency(totalEgresos) }}</div>
         </div>
 
-        <div class="col-12 col-md-3 flex items-center justify-end">
+        <div class="col-12 flex items-center justify-end" :class="{ 'col-md-3': isAdmin }">
           <q-btn dense outline no-caps icon="visibility" label="Ver detalle" @click="openDetalle('ingresos', 'EFECTIVO')" />
         </div>
       </q-card-section>
@@ -68,7 +68,7 @@
           <div class="col-12 col-md-6">
             <div class="row items-center q-mb-xs">
               <div class="col text-subtitle1 text-weight-bold">Ingresos</div>
-              <div class="col-auto text-weight-medium">{{ currency(totalIngresos) }}</div>
+              <div v-if="isAdmin" class="col-auto text-weight-medium">{{ currency(totalIngresos) }}</div>
             </div>
 
             <q-markup-table flat bordered dense class="diario-table">
@@ -155,7 +155,7 @@
           <div class="col-12 col-md-6">
             <div class="row items-center q-mb-xs">
               <div class="col text-subtitle1 text-weight-bold">Egresos</div>
-              <div class="col-auto text-weight-medium">{{ currency(totalEgresos) }}</div>
+              <div v-if="isAdmin" class="col-auto text-weight-medium">{{ currency(totalEgresos) }}</div>
             </div>
 
             <q-markup-table flat bordered dense class="diario-table">
@@ -398,9 +398,9 @@
           </q-markup-table>
         </q-card-section>
 
-        <q-separator />
+        <q-separator v-if="isAdmin" />
 
-        <q-card-section class="text-right text-weight-medium">
+        <q-card-section v-if="isAdmin" class="text-right text-weight-medium">
           Total: {{ currency(detalleFiltrado.reduce((s, x) => s + Number(x.monto || 0), 0)) }}
         </q-card-section>
       </q-card>

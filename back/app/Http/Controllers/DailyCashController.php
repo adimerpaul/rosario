@@ -11,7 +11,7 @@ class DailyCashController extends Controller
 {
     public function show(Request $request)
     {
-        abort_unless($request->user()?->role === 'Administrador', 403, 'No autorizado');
+        abort_unless(in_array($request->user()?->role, ['Administrador', 'Vendedor'], true), 403, 'No autorizado');
 
         $date = $request->query('date', now()->toDateString());
         $metodoPago = $request->query('metodo_pago');
@@ -42,7 +42,8 @@ class DailyCashController extends Controller
             $date,
             $suggested,
             optional($auth)->id,
-            $isAdminFilteringByUser
+            // El calculo de un solo usuario nunca debe guardarse como caja inicial global
+            $isAdminFilteringByUser || $isOwnUserScope
         );
 
         $ordenes = \App\Models\Orden::with(['cliente', 'user'])
@@ -204,6 +205,16 @@ class DailyCashController extends Controller
             $metodoPago
         );
 
+        // El vendedor ve sus movimientos, pero no recibe ningun total ni la caja
+        if (! $isAdmin) {
+            return response()->json([
+                'date' => $date,
+                'is_user_filtered' => true,
+                'items_ingresos' => $itemsIngresos,
+                'items_egresos' => $itemsEgresos,
+            ]);
+        }
+
         $ingresosSinCaja = $sumActivos($itemsIngresosTotales);
         $egresosTotal = $sumActivos($itemsEgresosTotales);
         $openingAmountFiltered = ($isAdminFilteringByUser || $isOwnUserScope)
@@ -254,12 +265,12 @@ class DailyCashController extends Controller
         string $date,
         float $suggested,
         ?int $authUserId,
-        bool $isAdminFilteringByUser
+        bool $isUserScoped
     ): DailyCash {
         $daily = DailyCash::query()->whereDate('date', $date)->first();
         $targetDate = Carbon::parse($date)->startOfDay();
         $today = now()->startOfDay();
-        $canPersist = ! $isAdminFilteringByUser && $targetDate->lte($today);
+        $canPersist = ! $isUserScoped && $targetDate->lte($today);
 
         if (! $daily && ! $canPersist) {
             return new DailyCash([
