@@ -416,7 +416,8 @@ function buildPrestamoPagosModel (prestamo, pagos) {
     mesCancelado: prestamo?.fecha_limite ? moment(prestamo.fecha_limite).format('DD/MM/YYYY') : '—',
     mesVencimiento: prestamo?.fecha_cancelacion ? moment(prestamo.fecha_cancelacion).format('DD/MM/YYYY') : '—',
     capital: Number(prestamo?.total_deuda || 0),
-    interes: Number(prestamo?.deuda_interes || 0),
+    // Interes mensual actual sobre el capital vigente (no el interes acumulado que debe)
+    interes: Number(prestamo?.total_deuda || 0) * (Number(prestamo?.interes || 0) + Number(prestamo?.almacen || 0)) / 100,
     pagos: pagosNormalizados
   }
 }
